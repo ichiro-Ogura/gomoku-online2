@@ -1,0 +1,758 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>五目並べ オンライン対戦</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&family=Zen+Kaku+Gothic+New:wght@700&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+  :root {
+    --bg: #0f0e0c;
+    --surface: #1c1a16;
+    --surface2: #252319;
+    --border: rgba(255,255,255,0.08);
+    --border2: rgba(255,255,255,0.15);
+    --gold: #c9973a;
+    --gold-light: #e8b94a;
+    --text: #f0ece4;
+    --text2: #9a9488;
+    --text3: #5a564e;
+    --green: #4caf82;
+    --red: #e05a5a;
+    --board-bg: #c8922a;
+    --board-line: #7a4f10;
+    --radius: 12px;
+    --radius-sm: 8px;
+  }
+
+  html, body {
+    height: 100%;
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Noto Sans JP', sans-serif;
+    font-size: 15px;
+    line-height: 1.5;
+    overflow-x: hidden;
+  }
+
+  #app {
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    max-width: 480px;
+    margin: 0 auto;
+    padding: 16px 14px 32px;
+  }
+
+  /* Header */
+  .header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 20px;
+    padding-top: 8px;
+  }
+  .header h1 {
+    font-family: 'Zen Kaku Gothic New', sans-serif;
+    font-size: 22px;
+    font-weight: 700;
+    color: var(--gold-light);
+    letter-spacing: 0.05em;
+  }
+  .conn-badge {
+    font-size: 11px;
+    font-weight: 500;
+    padding: 4px 10px;
+    border-radius: 20px;
+    background: var(--surface2);
+    color: var(--text2);
+    border: 0.5px solid var(--border);
+    transition: all 0.3s;
+  }
+  .conn-badge.connected { background: rgba(76,175,130,0.15); color: var(--green); border-color: rgba(76,175,130,0.3); }
+  .conn-badge.error { background: rgba(224,90,90,0.15); color: var(--red); border-color: rgba(224,90,90,0.3); }
+
+  /* Panel */
+  .panel {
+    background: var(--surface);
+    border: 0.5px solid var(--border);
+    border-radius: var(--radius);
+    padding: 18px 16px;
+    margin-bottom: 12px;
+  }
+  .panel-title {
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--text3);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    margin-bottom: 14px;
+  }
+
+  /* Input */
+  input[type="text"] {
+    width: 100%;
+    height: 44px;
+    background: var(--surface2);
+    border: 0.5px solid var(--border2);
+    border-radius: var(--radius-sm);
+    color: var(--text);
+    font-family: inherit;
+    font-size: 15px;
+    padding: 0 12px;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+  input[type="text"]::placeholder { color: var(--text3); }
+  input[type="text"]:focus { border-color: var(--gold); }
+
+  /* Buttons */
+  .btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 44px;
+    padding: 0 18px;
+    border-radius: var(--radius-sm);
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 500;
+    cursor: pointer;
+    border: 0.5px solid var(--border2);
+    background: var(--surface2);
+    color: var(--text);
+    transition: all 0.15s;
+    white-space: nowrap;
+    user-select: none;
+  }
+  .btn:active { transform: scale(0.97); opacity: 0.85; }
+  .btn-primary {
+    background: var(--gold);
+    color: #1a1400;
+    border-color: transparent;
+    font-weight: 700;
+  }
+  .btn-primary:active { background: var(--gold-light); }
+  .btn-danger { color: var(--red); border-color: rgba(224,90,90,0.3); }
+  .btn-danger:active { background: rgba(224,90,90,0.1); }
+  .btn-sm { height: 36px; font-size: 13px; padding: 0 12px; }
+
+  .btn-row { display: flex; gap: 8px; }
+  .btn-row .btn { flex: 1; }
+
+  /* Name input row */
+  .name-row { margin-bottom: 14px; }
+  .name-row label { font-size: 12px; color: var(--text2); display: block; margin-bottom: 6px; }
+
+  /* Join row */
+  .join-row { display: flex; gap: 8px; }
+  .join-row input { flex: 1; }
+
+  /* Divider */
+  .divider {
+    display: flex; align-items: center; gap: 10px;
+    margin: 14px 0;
+    color: var(--text3); font-size: 12px;
+  }
+  .divider::before, .divider::after {
+    content: ''; flex: 1;
+    height: 0.5px; background: var(--border);
+  }
+
+  /* Room info bar */
+  .room-bar {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 12px 14px;
+    background: var(--surface);
+    border: 0.5px solid var(--border);
+    border-radius: var(--radius-sm);
+    margin-bottom: 10px;
+  }
+  .room-bar-label { font-size: 12px; color: var(--text2); margin-bottom: 2px; }
+  .room-id-val {
+    font-family: monospace;
+    font-size: 22px;
+    font-weight: 700;
+    letter-spacing: 4px;
+    color: var(--gold-light);
+  }
+
+  /* Player cards */
+  .players { display: flex; gap: 8px; margin-bottom: 10px; }
+  .player-card {
+    flex: 1; padding: 10px 12px;
+    background: var(--surface);
+    border: 0.5px solid var(--border);
+    border-radius: var(--radius-sm);
+    transition: all 0.2s;
+  }
+  .player-card.active {
+    border-color: var(--gold);
+    background: rgba(201,151,58,0.08);
+  }
+  .player-card .p-role { font-size: 11px; color: var(--text3); margin-bottom: 4px; }
+  .player-card .p-name { font-size: 14px; font-weight: 500; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  /* Status bar */
+  .status-bar {
+    display: flex; align-items: center; gap: 10px;
+    padding: 10px 14px;
+    background: var(--surface);
+    border: 0.5px solid var(--border);
+    border-radius: var(--radius-sm);
+    margin-bottom: 10px;
+    font-size: 13px;
+    color: var(--text2);
+    min-height: 44px;
+  }
+  .turn-dot {
+    width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0;
+    background: var(--text3);
+    transition: background 0.3s;
+  }
+  .turn-dot.black { background: #ddd; box-shadow: 0 0 0 1.5px #666; }
+  .turn-dot.white { background: #f8f8f8; box-shadow: 0 0 0 1.5px #aaa; }
+  .turn-dot.green { background: var(--green); }
+
+  /* Board */
+  .board-wrap {
+    width: 100%;
+    display: flex;
+    justify-content: center;
+    margin-bottom: 10px;
+    touch-action: none;
+  }
+  canvas#board {
+    display: block;
+    max-width: 100%;
+    border-radius: 6px;
+    touch-action: none;
+  }
+
+  /* Action buttons */
+  .action-row {
+    display: flex; gap: 8px;
+    margin-bottom: 10px;
+  }
+  .action-row .btn { flex: 1; }
+
+  /* Log */
+  #log {
+    background: var(--surface);
+    border: 0.5px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 10px 12px;
+    font-size: 12px;
+    color: var(--text2);
+    height: 72px;
+    overflow-y: auto;
+  }
+  #log p { margin-bottom: 3px; line-height: 1.4; }
+  #log p.highlight { color: var(--gold-light); }
+
+  /* Win overlay */
+  #win-overlay {
+    display: none;
+    position: fixed; inset: 0;
+    background: rgba(0,0,0,0.75);
+    z-index: 100;
+    align-items: center;
+    justify-content: center;
+  }
+  #win-overlay.show { display: flex; }
+  .win-box {
+    background: var(--surface);
+    border: 0.5px solid var(--border2);
+    border-radius: 16px;
+    padding: 32px 28px;
+    text-align: center;
+    max-width: 300px; width: 90%;
+  }
+  .win-box .win-emoji { font-size: 48px; margin-bottom: 12px; }
+  .win-box .win-title {
+    font-family: 'Zen Kaku Gothic New', sans-serif;
+    font-size: 20px; font-weight: 700;
+    color: var(--gold-light);
+    margin-bottom: 6px;
+  }
+  .win-box .win-sub { font-size: 13px; color: var(--text2); margin-bottom: 20px; }
+  .win-box .btn { width: 100%; }
+
+  /* Connecting screen */
+  #connecting {
+    position: fixed; inset: 0;
+    background: var(--bg);
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    gap: 16px; z-index: 200;
+  }
+  #connecting.hidden { display: none; }
+  .spinner {
+    width: 36px; height: 36px;
+    border: 2px solid var(--border2);
+    border-top-color: var(--gold);
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  #connecting p { font-size: 14px; color: var(--text2); }
+</style>
+</head>
+<body>
+
+<!-- 接続中スクリーン -->
+<div id="connecting">
+  <div class="spinner"></div>
+  <p>Firebase に接続中…</p>
+</div>
+
+<!-- 勝利オーバーレイ -->
+<div id="win-overlay">
+  <div class="win-box">
+    <div class="win-emoji" id="win-emoji">🎉</div>
+    <div class="win-title" id="win-title">勝利！</div>
+    <div class="win-sub" id="win-sub"></div>
+    <button class="btn btn-primary" onclick="closeWinOverlay()">続ける</button>
+  </div>
+</div>
+
+<div id="app">
+  <div class="header">
+    <h1>五目並べ</h1>
+    <span class="conn-badge" id="conn-badge">接続中...</span>
+  </div>
+
+  <!-- ロビー -->
+  <div id="lobby-panel">
+    <div class="panel">
+      <div class="panel-title">プレイヤー名</div>
+      <div class="name-row">
+        <input type="text" id="player-name" placeholder="名前を入力" value="Player1" maxlength="12">
+      </div>
+
+      <button class="btn btn-primary" style="width:100%; margin-bottom:14px;" onclick="createRoom()">
+        新しいルームを作成
+      </button>
+
+      <div class="divider">または</div>
+
+      <div class="join-row">
+        <input type="text" id="join-room-id" placeholder="ルームID（6桁）" maxlength="6" inputmode="numeric">
+        <button class="btn btn-sm" onclick="joinRoom()">参加</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ゲーム画面 -->
+  <div id="game-panel" style="display:none;">
+    <div class="room-bar">
+      <div>
+        <div class="room-bar-label">ルームID</div>
+        <div class="room-id-val" id="room-id-display">------</div>
+      </div>
+      <button class="btn btn-sm" onclick="copyRoomId()">コピー</button>
+    </div>
+
+    <div class="players">
+      <div class="player-card" id="pc-black">
+        <div class="p-role">⚫ 先手（黒）</div>
+        <div class="p-name" id="pn-black">待機中…</div>
+      </div>
+      <div class="player-card" id="pc-white">
+        <div class="p-role">⚪ 後手（白）</div>
+        <div class="p-name" id="pn-white">待機中…</div>
+      </div>
+    </div>
+
+    <div class="status-bar">
+      <div class="turn-dot" id="turn-dot"></div>
+      <span id="status-msg">相手の参加を待っています…</span>
+    </div>
+
+    <div class="board-wrap">
+      <canvas id="board"></canvas>
+    </div>
+
+    <div class="action-row">
+      <button class="btn" onclick="passMove()">パス</button>
+      <button class="btn btn-danger" onclick="resignGame()">投了</button>
+      <button class="btn" onclick="leaveRoom()">退室</button>
+    </div>
+
+    <div id="log"><p>ゲームログ</p></div>
+  </div>
+</div>
+
+<!-- Firebase -->
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-database-compat.js"></script>
+<script>
+// ===== Firebase 設定 =====
+const FIREBASE_CONFIG = {
+  apiKey: "AIzaSyCX0_3OP3OcTTxdTc3bzXNyKCYMBIs69WM",
+  authDomain: "ogura-game.firebaseapp.com",
+  databaseURL: "https://ogura-game-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "ogura-game",
+  storageBucket: "ogura-game.firebasestorage.app",
+  messagingSenderId: "812870641118",
+  appId: "1:812870641118:web:c4079412c12aebf47fa94f"
+};
+
+// ===== 定数 =====
+const GRID = 15;
+const CELL = 32;
+const PAD = 24;
+const STONE = 13;
+const CW = PAD * 2 + (GRID - 1) * CELL;
+
+// ===== 状態 =====
+let db = null, roomRef = null;
+let myColor = null, myName = '', roomId = '';
+let gameState = null;
+let prevStatus = null;
+
+// ===== Canvas セットアップ =====
+const canvas = document.getElementById('board');
+const ctx = canvas.getContext('2d');
+const dpr = window.devicePixelRatio || 1;
+canvas.width = CW * dpr;
+canvas.height = CW * dpr;
+canvas.style.width = CW + 'px';
+canvas.style.height = CW + 'px';
+ctx.scale(dpr, dpr);
+
+// ===== 描画 =====
+function drawBoard(stones, lastMove) {
+  ctx.clearRect(0, 0, CW, CW);
+
+  // 盤面背景
+  const grad = ctx.createLinearGradient(0, 0, CW, CW);
+  grad.addColorStop(0, '#d49830');
+  grad.addColorStop(1, '#b07820');
+  ctx.fillStyle = grad;
+  ctx.beginPath();
+  ctx.roundRect(0, 0, CW, CW, 6);
+  ctx.fill();
+
+  // 木目風テクスチャ（薄いライン）
+  ctx.strokeStyle = 'rgba(180,120,20,0.3)';
+  ctx.lineWidth = 0.4;
+  for (let i = 0; i < 30; i++) {
+    const y = (i / 30) * CW;
+    ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(CW, y + 5); ctx.stroke();
+  }
+
+  // グリッドライン
+  ctx.strokeStyle = '#7a4f10';
+  ctx.lineWidth = 0.7;
+  for (let i = 0; i < GRID; i++) {
+    const x = PAD + i * CELL, y = PAD + i * CELL;
+    ctx.beginPath(); ctx.moveTo(x, PAD); ctx.lineTo(x, PAD + (GRID-1)*CELL); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(PAD, y); ctx.lineTo(PAD + (GRID-1)*CELL, y); ctx.stroke();
+  }
+
+  // 星
+  ctx.fillStyle = '#7a4f10';
+  for (const r of [3, 7, 11]) for (const c of [3, 7, 11]) {
+    ctx.beginPath();
+    ctx.arc(PAD + c * CELL, PAD + r * CELL, 3.5, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // 石
+  for (let r = 0; r < GRID; r++) {
+    for (let c = 0; c < GRID; c++) {
+      const stone = stones[r][c];
+      if (!stone) continue;
+      const x = PAD + c * CELL, y = PAD + r * CELL;
+      const isLast = lastMove && lastMove[0] === r && lastMove[1] === c;
+
+      // 影
+      ctx.beginPath();
+      ctx.arc(x + 1.5, y + 1.5, STONE, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(0,0,0,0.3)';
+      ctx.fill();
+
+      // 石本体
+      const g = ctx.createRadialGradient(x - 4, y - 4, 2, x, y, STONE);
+      if (stone === 'black') {
+        g.addColorStop(0, '#666'); g.addColorStop(1, '#0a0a0a');
+      } else {
+        g.addColorStop(0, '#fff'); g.addColorStop(1, '#c8c8c8');
+      }
+      ctx.beginPath();
+      ctx.arc(x, y, STONE, 0, Math.PI * 2);
+      ctx.fillStyle = g;
+      ctx.fill();
+
+      // 最後の手マーカー
+      if (isLast) {
+        ctx.beginPath();
+        ctx.arc(x, y, 4.5, 0, Math.PI * 2);
+        ctx.fillStyle = stone === 'black' ? 'rgba(255,255,255,0.65)' : 'rgba(0,0,0,0.45)';
+        ctx.fill();
+      }
+    }
+  }
+}
+
+function emptyBoard() {
+  return Array.from({ length: GRID }, () => Array(GRID).fill(null));
+}
+
+function checkWin(stones, r, c, color) {
+  for (const [dr, dc] of [[0,1],[1,0],[1,1],[1,-1]]) {
+    let cnt = 1;
+    for (let d = 1; d <= 4; d++) {
+      const nr = r+dr*d, nc = c+dc*d;
+      if (nr<0||nr>=GRID||nc<0||nc>=GRID||stones[nr][nc]!==color) break; cnt++;
+    }
+    for (let d = 1; d <= 4; d++) {
+      const nr = r-dr*d, nc = c-dc*d;
+      if (nr<0||nr>=GRID||nc<0||nc>=GRID||stones[nr][nc]!==color) break; cnt++;
+    }
+    if (cnt >= 5) return true;
+  }
+  return false;
+}
+
+// ===== タップ/クリック処理 =====
+function handleBoardInput(e) {
+  e.preventDefault();
+  if (!gameState || !myColor) return;
+  if (gameState.status !== 'playing') return;
+  if (gameState.turn !== myColor) { addLog('相手の番です'); return; }
+
+  const rect = canvas.getBoundingClientRect();
+  let clientX, clientY;
+  if (e.touches) {
+    clientX = e.touches[0].clientX;
+    clientY = e.touches[0].clientY;
+  } else {
+    clientX = e.clientX;
+    clientY = e.clientY;
+  }
+
+  const scaleX = CW / rect.width;
+  const scaleY = CW / rect.height;
+  const px = (clientX - rect.left) * scaleX;
+  const py = (clientY - rect.top) * scaleY;
+
+  const c = Math.round((px - PAD) / CELL);
+  const r = Math.round((py - PAD) / CELL);
+  if (r < 0 || r >= GRID || c < 0 || c >= GRID) return;
+
+  const stones = gameState.stones;
+  if (stones[r][c]) { addLog('そこにはすでに石があります'); return; }
+
+  stones[r][c] = myColor;
+  const won = checkWin(stones, r, c, myColor);
+  const update = {
+    stones: stones.map(row => row.map(v => v || '')),
+    turn: myColor === 'black' ? 'white' : 'black',
+    lastMove: [r, c],
+    status: won ? 'finished' : 'playing',
+    moveCount: (gameState.moveCount || 0) + 1,
+  };
+  if (won) update.winner = myColor;
+  roomRef.update(update);
+  addLog(`(${c+1}, ${r+1}) に ${myColor === 'black' ? '⚫ 黒' : '⚪ 白'}を置いた`);
+}
+
+canvas.addEventListener('touchstart', handleBoardInput, { passive: false });
+canvas.addEventListener('click', handleBoardInput);
+
+// ===== UI更新 =====
+function updateUI(state) {
+  document.getElementById('pn-black').textContent = state.blackName || '待機中…';
+  document.getElementById('pn-white').textContent = state.whiteName || '待機中…';
+
+  const statusMsg = document.getElementById('status-msg');
+  const turnDot = document.getElementById('turn-dot');
+  const pcBlack = document.getElementById('pc-black');
+  const pcWhite = document.getElementById('pc-white');
+
+  pcBlack.classList.remove('active');
+  pcWhite.classList.remove('active');
+  turnDot.className = 'turn-dot';
+
+  if (state.status === 'waiting') {
+    statusMsg.textContent = '相手の参加を待っています… IDを共有してください';
+  } else if (state.status === 'playing') {
+    const t = state.turn;
+    const isMyTurn = t === myColor;
+    statusMsg.textContent = isMyTurn
+      ? `あなたの番です（${t === 'black' ? '⚫ 黒' : '⚪ 白'}）`
+      : `${t === 'black' ? state.blackName : state.whiteName} の番（${t === 'black' ? '⚫ 黒' : '⚪ 白'}）`;
+    turnDot.classList.add(t);
+    if (t === 'black') pcBlack.classList.add('active');
+    else pcWhite.classList.add('active');
+  } else if (state.status === 'finished') {
+    const w = state.winner;
+    statusMsg.textContent = w
+      ? `${w === 'black' ? state.blackName : state.whiteName} の勝利！`
+      : '引き分け';
+    turnDot.classList.add('green');
+  }
+}
+
+function showWinOverlay(state) {
+  const won = state.winner === myColor;
+  const winnerName = state.winner === 'black' ? state.blackName : state.whiteName;
+  document.getElementById('win-emoji').textContent = won ? '🎉' : '😔';
+  document.getElementById('win-title').textContent = won ? '勝利！' : '敗北…';
+  document.getElementById('win-sub').textContent = won
+    ? `おめでとうございます！`
+    : `${winnerName} の勝ちでした`;
+  document.getElementById('win-overlay').classList.add('show');
+}
+
+function closeWinOverlay() {
+  document.getElementById('win-overlay').classList.remove('show');
+}
+
+// ===== ログ =====
+function addLog(msg, highlight) {
+  const log = document.getElementById('log');
+  const p = document.createElement('p');
+  if (highlight) p.className = 'highlight';
+  const t = new Date().toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  p.textContent = `[${t}] ${msg}`;
+  log.appendChild(p);
+  log.scrollTop = log.scrollHeight;
+}
+
+// ===== Firebase購読 =====
+function subscribeRoom() {
+  roomRef.on('value', snap => {
+    if (!snap.exists()) return;
+    const raw = snap.val();
+    const stones = raw.stones
+      ? raw.stones.map(row => row.map(v => v || null))
+      : emptyBoard();
+    const state = { ...raw, stones };
+    const wasStatus = gameState ? gameState.status : null;
+    gameState = state;
+
+    drawBoard(stones, raw.lastMove || null);
+    updateUI(state);
+
+    if (wasStatus === 'waiting' && state.status === 'playing') {
+      addLog(`${state.whiteName} が参加しました！ゲーム開始！`, true);
+    }
+    if (state.status === 'finished' && wasStatus !== 'finished' && wasStatus !== null) {
+      if (state.winner) {
+        showWinOverlay(state);
+        addLog(state.winner === myColor ? 'あなたの勝ちです！🎉' : '相手の勝ちでした', true);
+      } else {
+        addLog('引き分け');
+      }
+    }
+  });
+}
+
+// ===== ルーム操作 =====
+function genRoomId() {
+  return Math.floor(100000 + Math.random() * 900000).toString();
+}
+
+async function createRoom() {
+  if (!db) { addLog('Firebaseに接続できていません'); return; }
+  myName = document.getElementById('player-name').value.trim() || 'Player1';
+  roomId = genRoomId();
+  myColor = 'black';
+  roomRef = db.ref('rooms/' + roomId);
+  await roomRef.set({
+    blackName: myName, whiteName: '',
+    turn: 'black', status: 'waiting',
+    stones: Array.from({ length: GRID }, () => Array(GRID).fill('')),
+    lastMove: null, moveCount: 0, winner: null,
+  });
+  document.getElementById('room-id-display').textContent = roomId;
+  document.getElementById('lobby-panel').style.display = 'none';
+  document.getElementById('game-panel').style.display = 'block';
+  drawBoard(emptyBoard(), null);
+  subscribeRoom();
+  addLog(`ルーム ${roomId} を作成しました。⚫ 黒（先手）です。`, true);
+}
+
+async function joinRoom() {
+  if (!db) { addLog('Firebaseに接続できていません'); return; }
+  myName = document.getElementById('player-name').value.trim() || 'Player2';
+  const rid = document.getElementById('join-room-id').value.trim();
+  if (!rid) { alert('ルームIDを入力してください'); return; }
+  try {
+    const snap = await db.ref('rooms/' + rid).once('value');
+    if (!snap.exists()) { alert('ルームが見つかりません'); return; }
+    const state = snap.val();
+    if (state.whiteName && state.whiteName !== '') { alert('そのルームはすでに満員です'); return; }
+    roomId = rid; myColor = 'white';
+    roomRef = db.ref('rooms/' + roomId);
+    await roomRef.update({ whiteName: myName, status: 'playing' });
+    document.getElementById('room-id-display').textContent = roomId;
+    document.getElementById('lobby-panel').style.display = 'none';
+    document.getElementById('game-panel').style.display = 'block';
+    subscribeRoom();
+    addLog(`ルーム ${roomId} に参加しました。⚪ 白（後手）です。`, true);
+  } catch(e) {
+    alert('エラー: ' + e.message);
+  }
+}
+
+async function passMove() {
+  if (!gameState || gameState.turn !== myColor || gameState.status !== 'playing') return;
+  await roomRef.update({ turn: myColor === 'black' ? 'white' : 'black' });
+  addLog('パスしました');
+}
+
+async function resignGame() {
+  if (!gameState || gameState.status !== 'playing') return;
+  if (!confirm('本当に投了しますか？')) return;
+  const winner = myColor === 'black' ? 'white' : 'black';
+  await roomRef.update({ status: 'finished', winner });
+  addLog('投了しました');
+}
+
+function leaveRoom() {
+  if (!confirm('ルームを退出しますか？')) return;
+  if (roomRef) roomRef.off();
+  roomRef = null; myColor = null; roomId = ''; gameState = null;
+  document.getElementById('game-panel').style.display = 'none';
+  document.getElementById('lobby-panel').style.display = 'block';
+  drawBoard(emptyBoard(), null);
+  addLog('ルームを退出しました');
+}
+
+function copyRoomId() {
+  navigator.clipboard.writeText(roomId)
+    .then(() => { alert('ルームID「' + roomId + '」をコピーしました'); })
+    .catch(() => { alert('ルームID: ' + roomId); });
+}
+
+// ===== Firebase 初期化 =====
+window.addEventListener('load', () => {
+  drawBoard(emptyBoard(), null);
+  try {
+    firebase.initializeApp(FIREBASE_CONFIG);
+    db = firebase.database();
+    db.ref('.info/connected').on('value', snap => {
+      const connected = snap.val();
+      const badge = document.getElementById('conn-badge');
+      badge.textContent = connected ? '接続中' : '切断';
+      badge.className = 'conn-badge ' + (connected ? 'connected' : 'error');
+      document.getElementById('connecting').classList.add('hidden');
+    });
+  } catch(e) {
+    document.getElementById('connecting').classList.add('hidden');
+    const badge = document.getElementById('conn-badge');
+    badge.textContent = 'エラー';
+    badge.className = 'conn-badge error';
+    addLog('接続エラー: ' + e.message);
+  }
+});
+</script>
+</body>
+</html>
